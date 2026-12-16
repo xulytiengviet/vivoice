@@ -1,9 +1,9 @@
 # ViVoice — Phòng thu âm tiếng Việt
-Dai-Long Ngo-Hoàng (Long Ngo) · v0.1.0 · 2026-12-16
+Dai-Long Ngo-Hoàng (Long Ngo) · v0.1.1 · 2026-12-16
 
-**Một lõi tổng hợp giọng, nhiều nghiệp vụ.** ViVoice là WinForms x64 framework-dependent, dùng lại CIT Voice Studio đang chạy và **chỉ** chấp nhận VieNeu-TTS v3 Turbo chính thức 48 kHz. Không tải hoặc gói thêm mô hình, không gói .NET Desktop Runtime/Python/CUDA/Supertonic/Kokoro/Nano/ZeroTTS. Đích <10 MiB cả ZIP và payload ứng dụng; CI đo và chặn vượt ngưỡng. Đây là dung lượng tăng thêm, không phải dung lượng toàn bộ hệ thống.
+**Một lõi tổng hợp giọng, nhiều nghiệp vụ.** ViVoice là WinForms x64 framework-dependent, dùng lại CIT Voice Studio đã cài và **chỉ** chấp nhận VieNeu-TTS v3 Turbo chính thức 48 kHz. Không tải hoặc gói thêm mô hình, không gói .NET Desktop Runtime/Python/CUDA/Supertonic/Kokoro/Nano/ZeroTTS. Đích <10 MiB cho file EXE duy nhất; CI đo và chặn vượt ngưỡng. Đây là dung lượng tăng thêm, không phải dung lượng toàn bộ hệ thống.
 
-[Hướng dẫn sử dụng](docs/USAGE.md) · [Hợp đồng và giới hạn](docs/ARCHITECTURE.md) · [Nguồn/commit đã khóa](docs/upstream-lock.json) · [BilaVoice Trit R&D](research/README.md) · [CI và ZIP khi job thành công](../../actions)
+[Hướng dẫn sử dụng](docs/USAGE.md) · [Hợp đồng và giới hạn](docs/ARCHITECTURE.md) · [Nguồn/commit đã khóa](docs/upstream-lock.json) · [BilaVoice Trit R&D](research/README.md) · [Tải ViVoice.exe](../../releases/download/v0.1.1/ViVoice.exe) · [SHA-256](../../releases/download/v0.1.1/SHA256.txt) · [CI](../../actions)
 
 ## Giai đoạn 1
 - WinForms: kết nối CIT qua public API ở loopback 127.0.0.1:8001; whitelist engine và sample rate; nạp giọng thực từ server, từ chối model khác.
@@ -16,15 +16,15 @@ Dai-Long Ngo-Hoàng (Long Ngo) · v0.1.0 · 2026-12-16
 BilaVoice Trit: Student 6 lớp, 384 chiều, factorized 16×1024 audio-codebook, 419 text IDs tương thích teacher, 192 chiều speaker conditioning, các phép chiếu ternary STE. Adapter gọi CDCABI native B27/T5 & packed matvec qua ABI discovery. Ngân sách thiết kế khoảng 40 MiB gồm mục tiêu codec/clone/runtime; không có vocoder/clone encoder đã nén hoặc model xuất bản, không thể đọc thật bằng Student hiện tại. Teacher duy nhất: VieNeu-TTS v3 Turbo. Không dùng v3 Nano kể cả khi tham chiếu thiết kế Bila-TTS.
 
 ## Dùng ngay
-1. Mở CIT Voice Studio, chọn **VieNeu-TTS-v3-Turbo (int8)** và chờ sẵn sàng.
-2. PC cần .NET 8 Desktop Runtime x64 đã có. Tải artifact ViVoice-Lite-win-x64 từ Windows job CI thành công, kiểm tra SHA256.txt, giải nén, mở ViVoice.exe. Chưa ký Authenticode; nếu Windows/Chrome cảnh báo, dừng và kiểm tra, không tắt bảo vệ.
-3. Bấm Kết nối; chọn giọng; xác nhận quyền sử dụng nội dung và giọng; tạo âm thanh. Mở CIT gốc nếu cần ghi âm/clone, PDF hoặc chỉnh từng câu. Không tải lại engine.
+1. PC cần Windows 10/11 x64, .NET 8 Desktop Runtime x64 và CIT Voice Studio đã cài với **VieNeu-TTS-v3-Turbo (int8)** đã nạp.
+2. [Tải ViVoice.exe](../../releases/download/v0.1.1/ViVoice.exe), đối chiếu SHA256.txt, bấm đúp để chạy. Không cần giải nén hoặc cài ViVoice. Icon do Long Ngo cung cấp, nhúng trong EXE. Chưa ký Authenticode; nếu Windows/Chrome cảnh báo, dừng và kiểm tra, không tắt bảo vệ.
+3. ViVoice kết nối tự động hoặc mở CIT ở đường dẫn mặc định nếu API chưa chạy; nếu CIT cài nơi khác, mở CIT thủ công rồi bấm Kết nối. Chọn giọng; xác nhận quyền sử dụng nội dung và giọng; tạo âm thanh. Mở CIT gốc nếu cần ghi âm/clone, PDF hoặc chỉnh từng câu. Không tải lại engine.
 4. Tuỳ chọn kiểm thử thật: `powershell -File verify-live.ps1 -Synthesize -ConfirmRights`.
 
 ## Build
 ```powershell
 dotnet run --project tests/ViVoice.Tests -c Release
-dotnet publish src/ViVoice.WinForms -c Release -r win-x64 --self-contained false -o publish
+dotnet publish src/ViVoice.WinForms -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish
 python -m unittest discover -s research -v
 python research/budget.py
 ```

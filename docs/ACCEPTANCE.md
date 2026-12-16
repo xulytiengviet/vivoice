@@ -3,7 +3,7 @@
 |---|---|
 | Repo source / upstream pins | Source pin inspected |
 | C# public API / WAV / SRT mock | CI must compile and pass; no local .NET SDK |
-| ZIP and unpacked both < 10 MiB | CI restriction; measure actual successful artifact |
+| Single portable ViVoice.exe < 10 MiB; icon and window construction | CI restriction; measure actual successful artifact |
 | Windows GUI | Build in Windows CI; manual user smoke required |
 | Live CIT Turbo voices/audio/48 kHz | PENDING on user PC; verify-live.ps1 |
 | PDF/clone rights validation | Original CIT workflow (native handoff), manual |

@@ -37,26 +37,48 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Core tests
         run: dotnet run --project tests/ViVoice.Tests -c Release
-      - name: Framework-dependent x64 package only
+      - name: Portable single-file x64 and icon smoke check
         shell: pwsh
         run: |
-          dotnet publish src/ViVoice.WinForms -c Release -r win-x64 --self-contained false -p:DebugType=None -p:DebugSymbols=false -o bundle
+          dotnet publish src/ViVoice.WinForms -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o bundle
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-          Copy-Item README.md,NOTICE.md,docs/USAGE.md,scripts/verify-live.ps1 bundle
-          if (!(Test-Path bundle/ViVoice.exe)) { throw 'Missing executable' }
-          $forbidden = Get-ChildItem bundle -Recurse -File | Where-Object Extension -in '.onnx','.gguf','.safetensors','.npz','.pt','.bin','.data'
-          if ($forbidden) { throw 'Unexpected model or binary data in light bundle' }
-          $size = (Get-ChildItem bundle -Recurse -File | Measure-Object -Property Length -Sum).Sum
-          if ($size -ge 10MB) { throw "Unpacked payload too large: $size" }
-          Compress-Archive -Path bundle/* -DestinationPath ViVoice-Lite-win-x64.zip
-          $zip = Get-Item ViVoice-Lite-win-x64.zip
-          if ($zip.Length -ge 10MB) { throw "ZIP too large: $($zip.Length)" }
-          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($zip.Name)" | Set-Content SHA256.txt -Encoding ascii
-          "Unpacked $size bytes; ZIP $($zip.Length) bytes. No models or Desktop Runtime. Mock tests only." | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          $files = @(Get-ChildItem bundle -Recurse -File)
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'ViVoice.exe') { throw 'Expected exactly one ViVoice.exe' }
+          $exe = $files[0]
+          if ($exe.Length -ge 10MB) { throw "EXE exceeds 10 MiB: $($exe.Length)" }
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--self-check' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Portable/icon check failed: $($p.ExitCode)" }
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content bundle/SHA256.txt -Encoding ascii -NoNewline
+          "Portable EXE: $($exe.Length) bytes; SHA256: $hash; extracted icon verified; launch self-check passed; no model or Desktop Runtime included." | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
       - uses: actions/upload-artifact@v4
         with:
           name: ViVoice-Lite-win-x64
           path: |
-            ViVoice-Lite-win-x64.zip
-            SHA256.txt
+            bundle/ViVoice.exe
+            bundle/SHA256.txt
+  release:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [windows, reference]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ViVoice-Lite-win-x64
+          path: dist
+      - name: Publish verified standalone EXE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -c SHA256.txt
+          test "$(stat -c %s ViVoice.exe)" -lt 10485760
+          if gh release view v0.1.1 >/dev/null 2>&1; then
+            echo "v0.1.1 already exists; refusing to overwrite release assets."
+            exit 0
+          fi
+          gh release create v0.1.1 ViVoice.exe SHA256.txt --target "$GITHUB_SHA" --title "ViVoice v0.1.1 — Portable Windows x64" --notes "Một file EXE với icon ViVoice, cần Windows .NET 8 Desktop Runtime x64 và CIT Voice Studio đã cài với VieNeu v3 Turbo. Không đóng gói/tải model. Chưa ký Authenticode. CI kiểm tra chạy self-check, icon và dung lượng; chưa kiểm thử tổng hợp giọng thật."
+          gh release view v0.1.1 --json url,assets

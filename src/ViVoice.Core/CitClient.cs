@@ -58,9 +58,10 @@ public sealed class CitClient : IDisposable
         var bytes = await ReadBounded(r, ct);
         return JsonSerializer.Deserialize<T>(bytes, Json) ?? throw new InvalidDataException("JSON CIT rỗng.");
     }
+    public Task<Health> GetHealth(CancellationToken ct) => Get<Health>("health", ct);
     public async Task<Health> Check(CancellationToken ct)
     {
-        var h = await Get<Health>("health", ct);
+        var h = await GetHealth(ct);
         RequireTurbo(h);
         return h;
     }

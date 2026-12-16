@@ -1,15 +1,37 @@
 using System.Diagnostics;
 using System.Media;
+using System.Net.Sockets;
 using ViVoice.Core;
 
 namespace ViVoice;
 
 static class Program
 {
-    [STAThread] static void Main()
+    [STAThread] static int Main(string[] args)
     {
+        // The CI launches the published executable without a model or visible UI.
+        if (args.Contains("--self-check", StringComparer.Ordinal))
+        {
+            using var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            if (icon is null || !CitClient.Endpoint.IsLoopback) return 1;
+            using var bitmap=icon.ToBitmap();
+            bool orange=false, cream=false, green=false;
+            for(int y=0;y<bitmap.Height;y++) for(int x=0;x<bitmap.Width;x++)
+            {
+                var c=bitmap.GetPixel(x,y);
+                if(c.A<128) continue;
+                orange |= c.R>200 && c.G>45 && c.G<175 && c.B<85;
+                cream |= c.R>210 && c.G>210 && c.B>145;
+                green |= c.G>c.R+10 && c.G>c.B+10 && c.R<80;
+            }
+            if(!orange || !cream || !green) return 2;
+            ApplicationConfiguration.Initialize();
+            using var window=new Studio();
+            return window.Icon is not null && window.Text.StartsWith("ViVoice") ? 0 : 3;
+        }
         ApplicationConfiguration.Initialize();
         Application.Run(new Studio());
+        return 0;
     }
 }
 sealed class Studio : Form
@@ -42,7 +64,7 @@ sealed class Studio : Form
     static FlowLayoutPanel Bar(params Control[] controls) { var p=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,WrapContents=true,Padding=new Padding(6),FlowDirection=FlowDirection.LeftToRight};p.Controls.AddRange(controls);return p; }
     public Studio()
     {
-        Text="ViVoice — Phòng thu tiếng Việt"; Size=new Size(1100,760);MinimumSize=new Size(850,600);
+        Text="ViVoice 0.1.1 — Phòng thu tiếng Việt"; Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); Size=new Size(1100,760);MinimumSize=new Size(850,600);
         Font=new Font("Segoe UI",10); BackColor=Color.White;
         mode.Items.AddRange(new object[]{"Văn bản","Hội thoại","Lồng tiếng SRT"});mode.SelectedIndex=0;
         format.Items.AddRange(new object[]{"wav","mp3"});format.SelectedIndex=0;
@@ -60,7 +82,7 @@ sealed class Studio : Form
         p.Controls.Add(Bar(run,cancel,Btn("Phát / mở file",Play),Btn("Dừng phát",()=>player?.Stop()),Btn("Thư mục xuất",SelectFolder),Btn("Đọc nâng cao CIT",OpenCit),info),0,6);
         Controls.Add(p);
         text.Text="Xin chào! Đây là Phòng thu ViVoice.";
-        connect.Click+=async(_,_)=>await Work(async ct=>{var h=await cit.Check(ct); voice.DataSource=await cit.Voices(ct);state.Text=$"{h.Engine} · {h.Device} · {h.SampleRate/1000} kHz";});
+        connect.Click+=async(_,_)=>await Work(Connect);
         run.Click+=async(_,_)=>await Work(Render);
         cancel.Click+=(_,_)=>job?.Cancel();
         batch.Click+=async(_,_)=>await Work(Batch);
@@ -69,9 +91,79 @@ sealed class Studio : Form
         preview.Click+=(_,_)=>Try(()=>{if(front==null)throw new InvalidOperationException("Chọn checkout B27-G2P.");var r=front.Resolve(text.Text);MessageBox.Show(this,r.Cqn+"\n\n"+r.Phones,"B27-G2P · CQN và âm vị");});
         mode.SelectedIndexChanged+=(_,_)=>{if(mode.SelectedIndex==1)Log("Hội thoại: mỗi dòng 'voice ID | nội dung'. Dùng tên ID từ danh sách giọng.");if(mode.SelectedIndex==2)Log("SRT: nhập nội dung SRT đầy đủ. WAV đúng timeline, từ chối lượt quá dài.");};
         FormClosing+=(_,e)=>{if(job!=null){e.Cancel=true;job.Cancel();Log("Đang dừng tác vụ, hãy đóng lại sau khi xong.");}};
-        Shown+=async(_,_)=>await Work(async ct=>{var h=await cit.Check(ct);voice.DataSource=await cit.Voices(ct);state.Text=$"{h.Engine} · {h.Device} · 48 kHz";});
+        Shown+=async(_,_)=>await Work(Connect);
     }
-    static void OpenCit()=>Process.Start(new ProcessStartInfo(CitClient.Endpoint.AbsoluteUri){UseShellExecute=true});
+    static string CitDefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Programs", "CIT Voice Studio", "CIT-Voice-Studio.exe");
+    static bool CitProcessRunning()
+    {
+        var processes = Process.GetProcessesByName("CIT-Voice-Studio");
+        try { return processes.Length > 0; }
+        finally { foreach (var process in processes) process.Dispose(); }
+    }
+    static bool StartInstalledCit()
+    {
+        if (CitProcessRunning()) return true;
+        var path = CitDefaultPath;
+        if (!File.Exists(path)) return false;
+        using var started = Process.Start(new ProcessStartInfo(path)
+        { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! });
+        return started is not null;
+    }
+    void OpenCit()=>Try(()=>{
+        if (!CitProcessRunning() && StartInstalledCit())
+        { Log("Đang mở CIT Voice Studio. Chờ sẵn sàng rồi kết nối."); return; }
+        Process.Start(new ProcessStartInfo(CitClient.Endpoint.AbsoluteUri){UseShellExecute=true});
+    });
+    async Task Connect(CancellationToken ct)
+    {
+        state.Text="Đang kiểm tra VieNeu v3 Turbo…";
+        bool attemptedStart=false;
+        var deadline=Stopwatch.StartNew();
+        try
+        {
+            while (deadline.Elapsed < TimeSpan.FromSeconds(60))
+            {
+                ct.ThrowIfCancellationRequested();
+                using var request=CancellationTokenSource.CreateLinkedTokenSource(ct);
+                request.CancelAfter(TimeSpan.FromSeconds(4));
+                try
+                {
+                    var h=await cit.GetHealth(request.Token);
+                    if(h.Status=="ok")
+                    {
+                        CitClient.RequireTurbo(h); // Never switch or download a model.
+                        voice.DataSource=await cit.Voices(request.Token);
+                        state.Text=$"{h.Engine} · {h.Device} · {h.SampleRate/1000} kHz";
+                        return;
+                    }
+                    state.Text="Đang chờ CIT nạp mô hình…";
+                }
+                catch(HttpRequestException ex) when(ex.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionRefused })
+                {
+                    if(!attemptedStart)
+                    {
+                        attemptedStart=true;
+                        if(!StartInstalledCit())
+                            throw new InvalidOperationException("Chưa mở CIT Voice Studio. Hãy mở bản CIT đã cài (nếu cài ở thư mục khác), chọn VieNeu v3 Turbo và bấm Kết nối.",ex);
+                    }
+                    state.Text="Đang khởi động CIT Voice Studio…";
+                }
+                catch(OperationCanceledException) when(!ct.IsCancellationRequested)
+                {
+                    state.Text="Đang chờ CIT phản hồi…";
+                }
+                await Task.Delay(1500,ct);
+            }
+            throw new TimeoutException("CIT chưa sẵn sàng sau 60 giây. Chờ VieNeu v3 Turbo nạp xong rồi bấm Kết nối.");
+        }
+        catch
+        {
+            state.Text="Chưa kết nối · kiểm tra CIT / VieNeu v3 Turbo";
+            throw;
+        }
+    }
     void Try(Action action) { try{action();}catch(Exception e){Log(e.Message);MessageBox.Show(this,e.Message,"ViVoice");} }
     void Log(string x)=>statusLog.AppendText(DateTime.Now.ToString("HH:mm:ss")+" "+x+Environment.NewLine);
     async Task Work(Func<CancellationToken,Task> action)
