@@ -1,0 +1,71 @@
+{
+  "schema": "vivoice.upstream/1",
+  "policy": "reuse-local-no-auto-download",
+  "sources": [
+    {
+      "repo": "Cuongyd196/cit-voice-studio",
+      "revision": "b6d472192330e62472c2b598b9e054dc8ac1dc80",
+      "use": "Public loopback API, existing runtime; handoff to original UI for consent-based enrollment, PDF and advanced CIT workflows",
+      "license": "Apache-2.0",
+      "interface": "docs/cit-voice-studio.md"
+    },
+    {
+      "repo": "pnnbao97/VieNeu-TTS",
+      "revision": "e5013a1cadc2c754e292edc89bc7da0abfb42c96",
+      "use": "Only v3 Turbo backend and teacher",
+      "license": "Apache-2.0; verify weights/license separately"
+    },
+    {
+      "repo": "xulytiengviet/vicore",
+      "revision": "4d92cb3900cba771e18877ff030d97836b1f123b",
+      "use": "Reuse contract and source authority"
+    },
+    {
+      "repo": "xulytiengviet/CVNSS4.0",
+      "revision": "f20c1df6258a892e1761caea4b887dd68cff8938",
+      "use": "Rules authority only; converter not copied",
+      "converter_sha256": "8137cdf0949444f5e7cec215befc9391d768701c9dafc5f93adcf3d0e58ba708",
+      "rights": "unconfirmed redistribution"
+    },
+    {
+      "repo": "xulytiengviet/TinyKk",
+      "revision": "3df024c30e4add54f5aefddae32d14ef8875352a",
+      "use": "Feature ABI and registry discovery; no feature-ID remapping"
+    },
+    {
+      "repo": "xulytiengviet/B27-G2P",
+      "revision": "41c727e6f26df0cf50de259ace1e0553fe2646f5",
+      "use": "Read authorized local registry blobs only; ambiguity explicit",
+      "registry_blob": "be63298d641fb47828715535d490213f4a6dd4f0",
+      "ambiguity_blob": "5f5343951adc1303fcbba0894917931da7600d8a",
+      "rights": "generated data still subject to rights review"
+    },
+    {
+      "repo": "xulytiengviet/bila-g2p",
+      "revision": "1de2886ca46782ec6a5c9f29d0a2a4a6ed5479e6",
+      "use": "Speech middleware reference; not linked"
+    },
+    {
+      "repo": "xulytiengviet/Bila-TTS",
+      "revision": "c74e0894112c4c018aeb8f48fd3a47631e432624",
+      "use": "CVSS→SEA phoneme compatibility reference; Nano model not used"
+    },
+    {
+      "repo": "xulytiengviet/CDCABI",
+      "revision": "bf98704ac436be91fb0a480ce205486d954d99d5",
+      "use": "Native Base27/T5 via discovery ABI 0x200, actual local scalar smoke",
+      "rights": "no license selected; not redistributed; candidate-not-frozen"
+    },
+    {
+      "repo": "xulytiengviet/B27",
+      "revision": "8965d7d287bcd1c4e1613bfc43576e53bed5bedc",
+      "use": "Reference; CDCABI B27 bridge selected"
+    },
+    {
+      "repo": "xulytiengviet/TritCore",
+      "revision": "ef550b52d9542134415eac8ccf8a7634721f2855",
+      "use": "Research reference only; not linked or redistributed",
+      "rights": "academic/noncommercial restrictions"
+    }
+  ]
+}

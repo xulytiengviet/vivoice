@@ -1,0 +1,10 @@
+# ViVoice Lite trên Windows
+- Cần Windows 10/11 x64, .NET 8 **Desktop Runtime** và CIT Voice Studio 1.1.0 tương thích public API. Không bắt buộc .NET SDK khi chạy file đã build. Không kết nối LAN/Internet; không cần API key hoặc Python mới.
+- Trước hết mở CIT và chọn VieNeu-TTS-v3-Turbo (int8), chờ trạng thái sẵn sàng; chạy verify-live.ps1 để đọc /health. Không chọn d3, ZeroTTS, Kokoro, Supertonic hoặc Nano. Chỉ model Turbo gốc (int8, fp32, GPU) được nhận; ưu tiên int8 CPU.
+- Khởi chạy ViVoice; lần đầu bấm Kết nối. Danh sách giọng được nạp từ CIT, gồm các giọng cá nhân đã được tạo hợp lệ. Đọc văn bản hoặc hội thoại mỗi dòng `Hải Đăng | Xin chào!`; chọn định dạng, tốc độ 0,75–1,5; xác nhận quyền rồi tạo.
+- TXT/DOCX: mở file (DOCX chỉ trích nội dung đoạn, không đảm bảo giữ bố cục hoặc bảng phức tạp). Batch tuần tự. SRT: chế độ Lồng tiếng SRT, một giọng, khung không chồng lấn. Mỗi lượt được đặt đúng timestamp; vượt khung sẽ báo lỗi, sửa câu/tốc độ rồi chạy lại. Tối đa 20 phút/500 cue. Xuất WAV và SRT, không render video.
+- Tệp MP3 nếu backend không mã hóa được sẽ xuất WAV theo Content-Type. Kèm SRT cho văn bản; hội thoại API công khai không trả SRT nên không bật giả. Lịch sử chỉ trong phiên; bản thu nằm trong thư mục xuất. WAV playback dùng SoundPlayer; MP3 dùng ứng dụng mặc định.
+- Các chức năng CIT gốc (nhân bản giọng mới, PDF, quản lý từ điển/giọng, sửa từng câu, lịch sử cũ, streaming, dubbing nâng cao): mở CIT gốc; không sử dụng API private. Clone cần quyền chủ giọng, chỉ chọn hồ sơ đã lưu qua API. Không mở cổng API cho LAN.
+- Nhập CVNSS4.0: chỉ sử dụng checkout B27-G2P cục bộ được phép dùng, đã checkout revision trong upstream-lock.json (giữ LF / git core.autocrlf=false). Chọn Gắn B27-G2P, bật Nhập CVNSS4.0. Mã mơ hồ phải viết dạng `bed{bề}`; nếu đọc ngoài bảng thì nhập Quốc ngữ. Không tự chọn cách đọc. Preview hiện CQN/âm vị; bản thu và SRT do CIT tạo từ CQN.
+- Hủy là hủy tác vụ client; server CIT có thể cần thời gian dừng. Không đổi model khi đang tạo.
+- Mọi bản thu là giọng AI; giữ metadata. Chỉ dùng bản ghi/giọng/nội dung được phép; không mạo danh, lừa đảo hoặc vượt xác thực giọng.

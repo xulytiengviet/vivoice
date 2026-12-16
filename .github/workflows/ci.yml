@@ -1,0 +1,62 @@
+name: ViVoice CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Mocked local API and PCM/timeline
+        run: dotnet run --project tests/ViVoice.Tests -c Release
+      - name: Research arithmetic and static syntax
+        run: |
+          python -m unittest discover -s research -v
+          python -m compileall -q research
+          python research/budget.py
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Core tests
+        run: dotnet run --project tests/ViVoice.Tests -c Release
+      - name: Framework-dependent x64 package only
+        shell: pwsh
+        run: |
+          dotnet publish src/ViVoice.WinForms -c Release -r win-x64 --self-contained false -p:DebugType=None -p:DebugSymbols=false -o bundle
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          Copy-Item README.md,NOTICE.md,docs/USAGE.md,scripts/verify-live.ps1 bundle
+          if (!(Test-Path bundle/ViVoice.exe)) { throw 'Missing executable' }
+          $forbidden = Get-ChildItem bundle -Recurse -File | Where-Object Extension -in '.onnx','.gguf','.safetensors','.npz','.pt','.bin','.data'
+          if ($forbidden) { throw 'Unexpected model or binary data in light bundle' }
+          $size = (Get-ChildItem bundle -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          if ($size -ge 10MB) { throw "Unpacked payload too large: $size" }
+          Compress-Archive -Path bundle/* -DestinationPath ViVoice-Lite-win-x64.zip
+          $zip = Get-Item ViVoice-Lite-win-x64.zip
+          if ($zip.Length -ge 10MB) { throw "ZIP too large: $($zip.Length)" }
+          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($zip.Name)" | Set-Content SHA256.txt -Encoding ascii
+          "Unpacked $size bytes; ZIP $($zip.Length) bytes. No models or Desktop Runtime. Mock tests only." | Out-File -Append $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViVoice-Lite-win-x64
+          path: |
+            ViVoice-Lite-win-x64.zip
+            SHA256.txt
